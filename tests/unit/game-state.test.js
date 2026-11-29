@@ -178,6 +178,26 @@ describe("attemptMove", () => {
 });
 
 describe("複数枚移動", () => {
+  it("不連続なカード群は空き列へ移動できない", () => {
+    const state = stateWith({ cascades: [[21, 15], []] }); // 6♦ と 4♠
+    const before = idsOf(state);
+    const res = attemptMove(state, { zone: "cascade", index: 0, cardIndex: 0 }, "cascade", 1);
+    expect(res).toEqual({ ok: false, reason: "invalid" });
+    expect(idsOf(state)).toEqual(before);
+    expect(state.moveCount).toBe(0);
+    expect(state.historyStack).toHaveLength(0);
+  });
+
+  it("同色の降順カード群も移動できない", () => {
+    const state = stateWith({ cascades: [[21, 18], [27]] }); // 6♦ と 5♥ → 7♠
+    const before = idsOf(state);
+    const res = attemptMove(state, { zone: "cascade", index: 0, cardIndex: 0 }, "cascade", 1);
+    expect(res).toEqual({ ok: false, reason: "invalid" });
+    expect(idsOf(state)).toEqual(before);
+    expect(state.moveCount).toBe(0);
+    expect(state.historyStack).toHaveLength(0);
+  });
+
   it("Game #12 の 9D-8C を 2 枚まとめて移動できる", () => {
     const state = createState(12, dealGame(12));
     const res = attemptMove(state, { zone: "cascade", index: 0, cardIndex: 5 }, "cascade", 7);

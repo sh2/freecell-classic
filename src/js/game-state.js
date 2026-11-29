@@ -87,15 +87,14 @@ function placeGroup(state, group, dest) {
  * 成功手では履歴と手数を 1 増やし、選択を解除する。
  * 描画・タイマー・トースト・勝利オーバーレイは呼び出さない(呼び出し側の責務)。
  * 勝利判定も呼び出さないため、成功手で won は更新されない。
- * グループのシーケンス妥当性(isValidSequence)は検証しない。呼び出し側(UI 層)が
- * isGrabbable や 1 枚制限で保証する(旧実装と同じ契約)。
+ * 移動元グループが色交互の降順連続であることも検証する。
  */
 export function attemptMove(state, from, destZone, destIndex) {
   if (state.won) {
     return { ok: false, reason: "finished" };
   }
   const group = groupFrom(state, from);
-  if (group.length === 0) {
+  if (group.length === 0 || !rules.isValidSequence(group)) {
     return { ok: false, reason: "invalid" };
   }
 

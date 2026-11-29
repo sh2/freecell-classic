@@ -19,12 +19,25 @@ let solverClient = null;
 export function init() {
   sendAnalyticsBeacon("view");
   const view = createView();
-  const app = createApp({ view });
+  // 解法キャッシュは盤面照合に任せ、同一盤面のリスタートでは再利用する。
+  const clearSolutionOnNewGame = () => {
+    solverClient.cancel();
+    solverClient.cancelAutoSolve();
+    const t = document.getElementById("auto-solve-toggle");
+    if (t) {
+      t.checked = false;
+    }
+    app.setAutoSolving(false);
+    if (view.clearHint) {
+      view.clearHint();
+    }
+  };
+  const app = createApp({ view, onStartGame: clearSolutionOnNewGame });
   const interactions = createInteractions({ view, app });
+  solverClient = createSolverClient({ app, view });
   app.mount(interactions);
   appInstance = app;
 
-  solverClient = createSolverClient({ app, view });
   document.getElementById("hint-btn").addEventListener("click", () => {
     solverClient.requestSolution({ autoPlay: false });
   });
@@ -38,25 +51,6 @@ export function init() {
       }
     });
   }
-  // 新しいゲームを開始したらヒント・自動解答をリセットする
-  // (解法キャッシュは破棄しない。寿命は盤面照合に一任され、リスタート後の
-  // 同一盤面ではキャッシュが即答に使われる)
-  const clearSolutionOnNewGame = () => {
-    solverClient.cancel();
-    solverClient.cancelAutoSolve();
-    const t = document.getElementById("auto-solve-toggle");
-    if (t) {
-      t.checked = false;
-    }
-    app.setAutoSolving(false);
-    if (view.clearHint) {
-      view.clearHint();
-    }
-  };
-  document.getElementById("new-game-btn").addEventListener("click", clearSolutionOnNewGame);
-  document.getElementById("start-game-btn").addEventListener("click", clearSolutionOnNewGame);
-  document.getElementById("overlay-new-game").addEventListener("click", clearSolutionOnNewGame);
-
   // やり直し確認ダイアログのボタンと背景クリック
   document.getElementById("confirm-ok-btn").addEventListener("click", () => {
     view.resolveConfirmDialog(true);
@@ -74,7 +68,6 @@ export function init() {
   // 実行時は新規ゲーム系と同じ後始末をしてから同じ番号で再スタートする
   const requestRestart = () => {
     const doRestart = () => {
-      clearSolutionOnNewGame();
       app.restartGame();
     };
     if (app.needsRestartConfirm()) {

@@ -133,6 +133,7 @@ export function createInteractions({ view, app }) {
     }
     const cardEl = e.target.closest ? e.target.closest("#game .card") : null;
     dragState = {
+      state,
       startX: e.clientX,
       startY: e.clientY,
       targetEl: e.target,
@@ -276,6 +277,10 @@ export function createInteractions({ view, app }) {
   }
 
   function handlePointerMove(e) {
+    if (dragState && !isCurrentDrag()) {
+      cancelDrag();
+      return;
+    }
     if (isBlocked()) {
       return;
     }
@@ -295,12 +300,12 @@ export function createInteractions({ view, app }) {
   }
 
   function handlePointerUp(e) {
+    if (dragState && !isCurrentDrag()) {
+      cancelDrag();
+      return;
+    }
     if (isBlocked() && dragState && dragState.active) {
-      // 自動解答中はドラッグをキャンセル扱い
-      view.clearDropHints();
-      view.clearDropTargets();
-      dragState = null;
-      view.hideDragLayer();
+      cancelDrag();
       return;
     }
     if (!dragState) {
@@ -347,19 +352,41 @@ export function createInteractions({ view, app }) {
     handleClick(st.targetEl);
   }
 
-  function handlePointerCancel() {
+  /** 開始時の位置に同じカード群が残っている場合だけ確定できる */
+  function isCurrentDrag() {
+    const state = app.getState();
+    if (state !== dragState.state) {
+      return false;
+    }
+    if (!dragState.from) {
+      return true;
+    }
+    const group = gameState.groupFrom(state, dragState.from);
+    return group.length === dragState.group.length &&
+      group.every((card, i) => card.id === dragState.group[i].id);
+  }
+
+  function cancelDrag(render = true) {
     if (!dragState) {
       return;
     }
+    const active = dragState.active;
     view.clearDropHints();
     view.clearDropTargets();
     dragState = null;
     view.hideDragLayer();
-    view.render(app.getState());
+    if (render && active) {
+      view.render(app.getState());
+    }
+  }
+
+  function handlePointerCancel() {
+    cancelDrag();
   }
 
   return {
     resetLastClick,
+    cancelDrag,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,

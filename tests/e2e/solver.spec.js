@@ -303,6 +303,63 @@ test.describe("ソルバー", () => {
     await expect(page.locator("#hint-btn")).toBeEnabled();
   });
 
+  test("B3: ヒント探索中に Enter で新規ゲームを始めると即座に探索を中止する", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__terminatedCount = 0;
+      window.Worker = class HangingWorker {
+        postMessage() {}
+        terminate() {
+          window.__terminatedCount += 1;
+        }
+      };
+    });
+    await h.openGame(page, 11982);
+    await page.click("#hint-btn");
+    await expect(page.locator("#hint-btn")).toHaveAttribute("aria-busy", "true");
+    await page.locator("#seed-input").fill("1");
+    const result = await page.locator("#seed-input").evaluate((input) => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      const hint = document.getElementById("hint-btn");
+      return {
+        busy: hint.classList.contains("busy"),
+        ariaBusy: hint.getAttribute("aria-busy"),
+        terminated: window.__terminatedCount,
+        gameNumber: window.__testApi.snapshot().gameNumber,
+      };
+    });
+    expect(result).toEqual({ busy: false, ariaBusy: null, terminated: 1, gameNumber: 1 });
+  });
+
+  for (const action of ["番号で開始", "新規ゲーム", "やり直し", "テスト API"]) {
+    test(`B3: ヒント探索中の${action}でも Worker と busy を解除する`, async ({ page }) => {
+      await page.addInitScript(() => {
+        window.__terminatedCount = 0;
+        window.Worker = class HangingWorker {
+          postMessage() {}
+          terminate() {
+            window.__terminatedCount += 1;
+          }
+        };
+      });
+      await h.openGame(page, 11982);
+      await page.click("#hint-btn");
+      await expect(page.locator("#hint-btn")).toHaveAttribute("aria-busy", "true");
+      if (action === "番号で開始") {
+        await page.locator("#seed-input").fill("1");
+        await page.click("#start-game-btn");
+      } else if (action === "新規ゲーム") {
+        await page.click("#new-game-btn");
+      } else if (action === "やり直し") {
+        await page.click("#restart-btn");
+      } else {
+        await h.startGame(page, 1);
+      }
+      expect(await page.evaluate(() => window.__terminatedCount)).toBe(1);
+      await expect(page.locator("#hint-btn")).not.toHaveClass(/busy/);
+      await expect(page.locator("#hint-btn")).not.toHaveAttribute("aria-busy");
+    });
+  }
+
   test("自動解答: トグルで1手ずつアニメーションし、通常の勝利フロー(オーバーレイ)で終わる", async ({ page }) => {
     await h.openGame(page, 1);
     await h.setBoard(page, h.nearWinBoard());

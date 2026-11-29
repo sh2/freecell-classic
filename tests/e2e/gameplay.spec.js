@@ -179,6 +179,66 @@ test.describe("移動枚数上限", () => {
 });
 
 test.describe("ドラッグ&ドロップ", () => {
+  test("B1: ドラッグ中の Undo 後は掴んでいないカードを移動しない", async ({ page }) => {
+    await h.openGame(page, 1);
+    await h.setAutoMove(page, false);
+    await h.setBoard(page, { cascades: [[0, 21, 19], [27]], freeCells: [], foundations: [] });
+    await h.clickCard(page, 19); // 5♠ → フリーセル
+    await h.clickSlot(page, "free", 0);
+    const from = await h.clickPoint(page, 21); // 6♦ 1枚を掴む
+    const to = await h.clickPoint(page, 27); // 7♠
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 40, from.y, { steps: 5 });
+    await expect(page.locator("#drag-layer .card")).toHaveCount(1);
+    await page.keyboard.press("Control+z");
+    await expect(page.locator("#game .drag-hidden")).toHaveCount(0);
+    await expect(page.locator("#drag-layer")).toBeHidden();
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+    await page.mouse.up();
+    const s = await h.state(page);
+    expect(s.cascades[0]).toEqual([0, 21, 19]);
+    expect(s.cascades[1]).toEqual([27]);
+    expect(s.moveCount).toBe(0);
+    expect(s.historyLength).toBe(0);
+    await expect(page.locator("#game .drag-hidden")).toHaveCount(0);
+    await expect(page.locator("#game .drop-hint, #game .drop-target")).toHaveCount(0);
+    await expect(page.locator("#drag-layer")).toBeHidden();
+  });
+
+  for (const change of ["別のカードに置換", "新規ゲーム", "自動ホーム送り"]) {
+    test(`B1: ドラッグ中に${change}した後は古い位置で確定しない`, async ({ page }) => {
+      await h.openGame(page, 1);
+      await h.setAutoMove(page, false);
+      await h.setBoard(page, { cascades: [[21], [27], [0]], freeCells: [], foundations: [] });
+      const from = await h.clickPoint(page, 21);
+      const to = await h.clickPoint(page, 27);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 40, from.y, { steps: 5 });
+      await expect(page.locator("#game .drag-hidden")).toHaveCount(1);
+
+      if (change === "別のカードに置換") {
+        await h.setBoard(page, { cascades: [[22], [27], [0]], freeCells: [], foundations: [] });
+      } else if (change === "新規ゲーム") {
+        await h.startGame(page, 3);
+      } else {
+        await page.locator("#auto-move-btn").dispatchEvent("click");
+      }
+      const afterChange = await h.state(page);
+      await expect(page.locator("#game .drag-hidden")).toHaveCount(0);
+      await expect(page.locator("#drag-layer")).toBeHidden();
+      await page.mouse.move(to.x, to.y, { steps: 10 });
+      await page.mouse.up();
+      const afterDrop = await h.state(page);
+      expect(afterDrop.cascades).toEqual(afterChange.cascades);
+      expect(afterDrop.freeCells).toEqual(afterChange.freeCells);
+      expect(afterDrop.foundations).toEqual(afterChange.foundations);
+      expect(afterDrop.moveCount).toBe(afterChange.moveCount);
+      await expect(page.locator("#game .drop-hint, #game .drop-target")).toHaveCount(0);
+    });
+  }
+
   test("6px 未満の移動はドラッグではなくクリック扱いになる", async ({ page }) => {
     await h.openGame(page, 1);
     const p = await h.clickPoint(page, 23);

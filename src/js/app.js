@@ -13,7 +13,7 @@ import * as gameState from "./game-state.js";
 import { sendAnalyticsBeacon } from "./analytics-beacon.js";
 
 /** アプリを生成する。view は必須、deps はテスト用の差し替え依存 */
-export function createApp({ view, deps = {} }) {
+export function createApp({ view, deps = {}, onStartGame = () => {} }) {
   const now = deps.now ?? (() => Date.now());
   const setIntervalFn = deps.setInterval ?? ((fn, ms) => setInterval(fn, ms));
   const clearIntervalFn = deps.clearInterval ?? ((handle) => clearInterval(handle));
@@ -83,6 +83,7 @@ export function createApp({ view, deps = {} }) {
   function onMoveSucceeded(landing = null) {
     if (interactions) {
       interactions.resetLastClick();
+      interactions.cancelDrag(false);
     }
     startTimerIfNeeded();
     view.render(state);
@@ -165,6 +166,9 @@ export function createApp({ view, deps = {} }) {
   }
 
   function setAutoSolving(solving) {
+    if (solving && interactions) {
+      interactions.cancelDrag();
+    }
     autoSolving = solving;
     view.setAutoSolving(solving);
     // ヒントのハイライトは自動解答開始時に消す
@@ -185,6 +189,9 @@ export function createApp({ view, deps = {} }) {
       return;
     }
     if (gameState.undo(state)) {
+      if (interactions) {
+        interactions.cancelDrag(false);
+      }
       view.hideOverlay();
       view.render(state);
     }
@@ -298,6 +305,10 @@ export function createApp({ view, deps = {} }) {
   }
 
   function startGame(num) {
+    onStartGame();
+    if (interactions) {
+      interactions.cancelDrag(false);
+    }
     state = gameState.createState(num, dealGame(num));
     clearBeaconSent = false;
     const seedInput = view.seedInput();
@@ -601,6 +612,9 @@ export function createApp({ view, deps = {} }) {
     const err = validateBoard(board);
     if (err) {
       throw new Error(`setBoard: ${err}`);
+    }
+    if (interactions) {
+      interactions.cancelDrag(false);
     }
     const card = (id) => ({ suit: id % 4, rank: Math.floor(id / 4) + 1, id });
     state.cascades = Array.from({ length: NUM_CASCADES }, (_, i) => (board.cascades?.[i] ?? []).map(card));
