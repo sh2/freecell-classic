@@ -6,11 +6,9 @@ on:
       - main
   workflow_dispatch: # 手動実行も可能
 
-# Pages デプロイに必要な権限(actions/deploy-pages が要求)
+# 最小権限をデフォルトにする(各ジョブに必要な権限だけを追加する)
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # デプロイの同時実行を防ぐ
 concurrency:
@@ -20,9 +18,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # ---- CI: デプロイ前に構文チェック(失敗するとデプロイも止まる) ----
       # src/js 配下の全 ES Modules を対象に構文チェックする
@@ -40,17 +40,21 @@ jobs:
           cp -r src public/
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: public
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # Pages デプロイに必要な権限(actions/deploy-pages が要求)
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
