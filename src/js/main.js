@@ -16,8 +16,29 @@ import { sendAnalyticsBeacon } from "./analytics-beacon.js";
 let appInstance = null;
 let solverClient = null;
 
+/** 本番サイトでのみ Service Worker を登録する(集計ビーコンと同じゲート)。 */
+function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) {
+    return;
+  }
+  if (location.hostname !== "sh2.github.io") {
+    return;
+  }
+  const register = () => {
+    navigator.serviceWorker
+      .register("./sw.js", { scope: "./", updateViaCache: "none" })
+      .catch(() => {});
+  };
+  if (document.readyState === "complete") {
+    register();
+  } else {
+    window.addEventListener("load", register, { once: true });
+  }
+}
+
 export function init() {
   sendAnalyticsBeacon("view");
+  registerServiceWorker();
   const view = createView();
   // 解法キャッシュは盤面照合に任せ、同一盤面のリスタートでは再利用する。
   const clearSolutionOnNewGame = () => {
