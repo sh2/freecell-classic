@@ -37,6 +37,8 @@ jobs:
         run: |
           mkdir -p public
           cp index.html public/
+          cp manifest.webmanifest public/
+          cp sw.js public/
           cp -r src public/
 
       - name: Upload artifact
